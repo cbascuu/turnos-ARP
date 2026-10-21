@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <!-- RESUMEN DEL ARCHIVO
      Esta página tiene tres partes:
-     1) HTML (dentro de body): lo que se ve, o sea el nombre, los botones y las dos listas.
+     1) HTML (dentro de body): lo que se ve, o sea el nombre, el botón y la lista.
      2) CSS (dentro de style): colores, tamaños y posición de cada cosa.
      3) JavaScript (dentro de script): lo que hace la página. Conecta con Firebase, guarda
-        los turnos, ordena las listas y las actualiza en directo en todos los dispositivos.
+        los turnos, ordena la lista y la actualiza en directo en todos los dispositivos.
      Lo único que normalmente hay que editar es la línea DATABASE_URL, en el JavaScript. -->
 <!-- Hace que la página se adapte al ancho de la pantalla, en móvil y en ordenador. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -21,13 +21,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Mono:wght@500&family=Instrument+Sans:wght@400;500;600&display=swap">
 <!-- ESTILOS (CSS): definen el aspecto de la página. Cada bloque lleva su explicación. -->
 <style>
-/* Layout: nombre y dos botones arriba; debajo, en paralelo, la lista de intervención directa (ámbar) y la de turnos de palabra. En pantallas estrechas se apilan. */
+/* Layout: nombre y botón arriba; debajo, la lista de turnos de palabra. */
 /* COLORES Y FUENTES (tema claro). Son variables que se reutilizan en toda la página:
    cambiar un valor aquí lo cambia en todas partes.
    --bg fondo de la página, --surface fondo de las tarjetas, --ink texto, --muted texto gris,
-   --line líneas y bordes, --accent azul (turnos), --direct ámbar (intervención directa),
-   --danger rojo (errores). --f-display, --f-body y --f-mono son los tipos de letra de
-   títulos, texto y números. */
+   --line líneas y bordes, --accent azul (turnos), --danger rojo (errores).
+   --f-display, --f-body y --f-mono son los tipos de letra de títulos, texto y números. */
 :root {
   color-scheme: light;
   --bg: #EEF0F4;
@@ -38,10 +37,6 @@
   --accent: #2447D8;
   --accent-ink: #FFFFFF;
   --accent-soft: #E3E9FD;
-  --direct: #FFB800;
-  --direct-ink: #1A1300;
-  --direct-soft: #FFF0BF;
-  --direct-text: #7A5600;
   --danger: #B3261E;
   --f-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
   --f-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -59,10 +54,6 @@
     --accent: #8CA2FF;
     --accent-ink: #0B1030;
     --accent-soft: #1C2547;
-    --direct: #FFC21A;
-    --direct-ink: #1A1300;
-    --direct-soft: #3B2D04;
-    --direct-text: #FFD25A;
     --danger: #FF8A80;
     color-scheme: dark;
   }
@@ -77,10 +68,6 @@
   --accent: #8CA2FF;
   --accent-ink: #0B1030;
   --accent-soft: #1C2547;
-  --direct: #FFC21A;
-  --direct-ink: #1A1300;
-  --direct-soft: #3B2D04;
-  --direct-text: #FFD25A;
   --danger: #FF8A80;
   color-scheme: dark;
 }
@@ -105,8 +92,7 @@ body {
 }
 /* Contenedor central: ancho máximo de 980px, centrado, con 20px entre bloques. */
 .wrap { max-width: 980px; margin-inline: auto; display: grid; gap: 20px; }
-/* LAS DOS LISTAS EN PARALELO: dos columnas del mismo ancho. Si no caben (300px mínimo
-   cada una, como en un móvil) pasan a apilarse una encima de otra. */
+/* CONTENEDOR DE LA LISTA: ocupa todo el ancho disponible. */
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
 /* Estilo del título principal (h1). Ahora mismo el HTML no lo usa, pero queda por si lo
    vuelves a poner. */
@@ -119,7 +105,7 @@ h1 {
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
-/* Estilo del título de cada lista ("Intervención directa" y "Turnos de palabra"). */
+/* Estilo del título de la lista ("Turnos de palabra"). */
 h2 {
   margin: 0;
   font-family: var(--f-display);
@@ -139,7 +125,7 @@ h2 {
 /* Cualquier otro estado ("Conectando…", "Sin conexión"…): rojo. */
 .count.bad { color: var(--danger); font-weight: 600; }
 
-/* TARJETA SUPERIOR: el recuadro blanco que contiene el nombre y los dos botones. */
+/* TARJETA SUPERIOR: el recuadro blanco que contiene el nombre y el botón. */
 .panel {
   width: 100%;
   background: var(--surface);
@@ -170,7 +156,7 @@ input[type="text"]:disabled { color: var(--muted); }
    se ven medio transparentes y no se pueden pulsar. */
 button { font: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: 0.5; }
-/* Zona de los dos botones grandes: en dos columnas y, si no caben, uno debajo del otro. */
+/* Zona del botón grande. */
 .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
 /* Botón grande, azul por defecto ("Pedir Turno"). */
 .primary {
@@ -188,22 +174,19 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 }
 /* Cuando ya estás en la lista el botón pasa a "Retirar…" y se ve solo con borde, sin relleno. */
 .primary.leave { color: var(--accent); background: transparent; }
-/* El botón de "Intervención directa" usa el color ámbar. */
-.primary.direct-btn { color: var(--direct-ink); background: var(--direct); border-color: var(--direct); }
-.primary.direct-btn.leave { color: var(--direct-text); background: transparent; }
-/* Mensaje debajo de los botones (tu posición en las listas, avisos y errores). */
+/* Mensaje debajo del botón (tu posición en la lista, avisos y errores). */
 .status { margin: 12px 0 0; min-height: 1.45em; color: var(--muted); font-size: 15px; }
 /* Si el mensaje es un error, se ve en rojo. */
 .status.error { color: var(--danger); }
 
-/* LISTAS: cada lista es una tarjeta con borde y esquinas redondeadas. */
+/* LISTA: una tarjeta con borde y esquinas redondeadas. */
 .block {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
 }
-/* Cabecera de cada lista: título a la izquierda y número de personas a la derecha. */
+/* Cabecera de la lista: título a la izquierda y número de personas a la derecha. */
 .block-head {
   display: flex;
   align-items: center;
@@ -214,14 +197,10 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 }
 /* Número de personas que hay en la lista (letra tipo máquina de escribir). */
 .num { font-family: var(--f-mono); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
-/* Lista de intervención directa: borde y cabecera en ámbar para que destaque. */
-.direct { border: 2px solid var(--direct); }
-.direct .block-head { background: var(--direct); color: var(--direct-ink); border-bottom: 0; }
-.direct .num { color: var(--direct-ink); }
 /* Texto pequeño de ayuda bajo una cabecera. Ahora mismo no se usa en el HTML. */
 .hint { margin: 0; padding: 12px 16px; color: var(--muted); font-size: 14px; border-bottom: 1px solid var(--line); }
 
-/* BARRA DE ADMINISTRADOR de cada lista ("Pasar al siguiente" y "Vaciar lista"). Solo se
+/* BARRA DE ADMINISTRADOR de la lista ("Pasar al siguiente" y "Vaciar lista"). Solo se
    muestra cuando el enlace termina en #admin. */
 .adminbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 /* Botones discretos, solo con borde: "Pasar al siguiente", "Vaciar lista" y "Quitar". */
@@ -254,7 +233,7 @@ ol { list-style: none; margin: 0; padding: 0; }
 }
 /* La primera fila no lleva línea encima. */
 .row:first-child { border-top: 0; }
-/* La primera persona de cada lista (la que tiene la palabra) se resalta con fondo de color. */
+/* La primera persona de la lista (la que tiene la palabra) se resalta con fondo de color. */
 .row.now { background: var(--accent-soft); }
 /* Posición de la persona (1.º, 2.º…). */
 .pos { font-family: var(--f-mono); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -281,30 +260,22 @@ ol { list-style: none; margin: 0; padding: 0; }
 .tag.speak { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 /* Etiqueta "Tú": marca tu propia fila. */
 .tag.me { color: var(--accent); border-color: var(--accent); }
-/* En la lista de intervención directa, la primera fila y sus etiquetas usan el ámbar. */
-.direct .row.now { background: var(--direct-soft); }
-.direct .row.now .pos { color: var(--direct-text); }
-.direct .tag.speak { background: var(--direct); color: var(--direct-ink); border-color: var(--direct); }
-.direct .tag.me { color: var(--direct-text); border-color: var(--direct-text); }
 /* Mensaje que se muestra cuando una lista está vacía. Ahora mismo no tiene texto en el
    HTML: puedes escribirlo ahí (por ejemplo "Nadie en la lista"). */
 .empty { margin: 0; padding: 22px 16px; color: var(--muted); }
 
-/* MINI VENTANA (solo en modo admin): una pastilla oscura con el número de personas de cada
-   lista. Cada número usa el color de su lista: ámbar (intervención directa) y azul (turnos).
-   Sus colores son los mismos en tema claro y oscuro. */
-:root { --mini-bg: #12161F; --mini-line: #283042; --mini-d: #FFC21A; --mini-t: #8CA2FF; }
+/* MINI VENTANA (solo en modo admin): una pastilla oscura con el número de personas de la
+   lista, en azul como la lista. Sus colores son los mismos en tema claro y oscuro. */
+:root { --mini-bg: #12161F; --mini-line: #283042; --mini-t: #8CA2FF; }
 /* Cabecera: la línea de estado a la izquierda y el botón de la mini ventana a la derecha. */
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .top .count { margin: 0; }
 /* Botón de la mini ventana cuando está activada. */
 .ghost.on { color: var(--accent); border-color: var(--accent); }
-/* La pastilla: dos números separados por una línea fina. */
+/* La pastilla con el número. */
 .mini { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 10px 18px; background: var(--mini-bg); border: 1px solid var(--mini-line); border-radius: 12px; user-select: none; }
 .mini-n { font-family: var(--f-display); font-weight: 700; font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; min-width: 1.2ch; text-align: center; }
-.mini-n.directas { color: var(--mini-d); }
 .mini-n.turnos { color: var(--mini-t); }
-.mini-sep { width: 1px; align-self: stretch; background: var(--mini-line); }
 /* Versión dentro de la página (si el navegador no permite ventana flotante): fija abajo a la
    izquierda y se puede arrastrar. */
 .mini-float { position: fixed; left: 16px; bottom: 16px; z-index: 50; cursor: grab; touch-action: none; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); }
@@ -337,21 +308,19 @@ body.pip .mini { width: 100%; height: 100vh; border: 0; border-radius: 0; }
     <button id="mini-toggle" type="button" class="ghost" aria-pressed="false" hidden>Activar mini ventana</button>
   </header>
 
-  <!-- TARJETA SUPERIOR: tu nombre y los dos botones. -->
+  <!-- TARJETA SUPERIOR: tu nombre y el botón. -->
   <section class="panel">
-    <!-- Al pulsar Enter en el campo del nombre se pide turno normal (como el botón azul). -->
+    <!-- Al pulsar Enter en el campo del nombre se pide turno (como el botón azul). -->
     <form id="form" autocomplete="off">
       <label for="name">Tu nombre</label>
       <!-- Campo del nombre (máximo 40 letras). El navegador lo recuerda y se bloquea cuando ya
            estás en alguna lista. -->
       <input id="name" type="text" maxlength="40" placeholder="Nombre y apellido" enterkeyhint="go">
-      <!-- Los dos botones. Empiezan desactivados (disabled) hasta que la página conecte con el
-           servidor. Tu texto se cambia desde el JavaScript (CFG) cuando cambian de función. -->
+      <!-- El botón empieza desactivado (disabled) hasta que la página conecte con el servidor.
+           Su texto lo cambia el JavaScript (CFG) cuando pasa de apuntarte a retirarte. -->
       <div class="actions">
         <!-- Botón azul: te apunta a la lista "Turnos de palabra", o te quita si ya estás. -->
         <button id="go-turnos" type="button" class="primary" disabled>Pedir Turno</button>
-        <!-- Botón ámbar: te apunta a "Intervención directa". Puedes estar en las dos listas a la vez. -->
-        <button id="go-directas" type="button" class="primary direct-btn" disabled>Intervención directa</button>
       </div>
     </form>
     <!-- Mensajes para ti: tu posición en las listas, avisos y errores. Con aria-live los
@@ -359,33 +328,15 @@ body.pip .mini { width: 100%; height: 100vh; border: 0; border-radius: 0; }
     <p id="status" class="status" role="status" aria-live="polite"></p>
   </section>
 
-  <!-- LAS DOS LISTAS, una al lado de la otra (una encima de la otra en pantallas estrechas). -->
+  <!-- LA LISTA de turnos de palabra (azul). -->
   <div class="cols">
-    <!-- LISTA 1: INTERVENCIÓN DIRECTA (ámbar). Se interviene sin esperar los turnos de palabra. -->
-    <section class="block direct" aria-labelledby="h-directas">
-      <div class="block-head">
-        <h2 id="h-directas">Intervención directa</h2>
-        <span id="n-directas" class="num"></span>
-      </div>
-      <!-- Botones de administrador de esta lista, ocultos salvo con #admin. "Pasar al siguiente"
-           quita al primero; "Vaciar lista" borra a todos (pide confirmar antes). -->
-      <div id="admin-directas" class="adminbar" hidden>
-        <button id="next-directas" type="button" class="ghost">Pasar al siguiente</button>
-        <button id="clear-directas" type="button" class="ghost">Vaciar lista</button>
-      </div>
-      <!-- Aquí escribe el JavaScript las filas de la lista, una por persona. -->
-      <ol id="list-directas"></ol>
-      <!-- Mensaje de lista vacía (ahora sin texto). Solo se ve cuando no hay nadie. -->
-      <p id="empty-directas" class="empty" hidden></p>
-    </section>
-
-    <!-- LISTA 2: TURNOS DE PALABRA (azul). Funciona igual que la anterior. -->
     <section class="block" aria-labelledby="h-turnos">
       <div class="block-head">
         <h2 id="h-turnos">Turnos de palabra</h2>
         <span id="n-turnos" class="num"></span>
       </div>
-      <!-- Botones de administrador de esta lista (solo con #admin). -->
+      <!-- Botones de administrador de la lista, ocultos salvo con #admin. "Pasar al siguiente"
+           quita al primero; "Vaciar lista" borra a todos (pide confirmar antes). -->
       <div id="admin-turnos" class="adminbar" hidden>
         <button id="next-turnos" type="button" class="ghost">Pasar al siguiente</button>
         <button id="clear-turnos" type="button" class="ghost">Vaciar lista</button>
@@ -450,13 +401,11 @@ var DATABASE_URL = "https://turnos-de-palabra-default-rtdb.europe-west1.firebase
   // Formato permitido para el identificador: letras, números, - y _, de 8 a 40 caracteres.
   // Las reglas de Firebase exigen el mismo formato.
   var ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
-  // Nombres de las dos listas. También son los nombres de las dos "carpetas" de la base de
-  // datos. Importa el orden: la de intervención directa se pinta primero.
-  var KEYS = ['directas', 'turnos'];
+  // Nombre de la lista. También es el nombre de la "carpeta" de la base de datos.
+  var KEYS = ['turnos'];
   // Textos de cada lista. join = texto del botón para apuntarse, leave = para retirarse,
   // now = etiqueta de quien va el primero. Aquí se editan los textos de botones y etiquetas.
   var CFG = {
-    directas: { join: 'Intervención directa', leave: 'Retirar intervención directa', now: 'Tu turno' },
     turnos: { join: 'Pedir turno', leave: 'Retirar turno', now: 'Tu turno' }
   };
   // L guarda toda la información de cada lista: las personas (docs), si ya han cargado
@@ -516,7 +465,7 @@ var DATABASE_URL = "https://turnos-de-palabra-default-rtdb.europe-west1.firebase
   // Estado de la mini ventana: on = activada, pip = ventana flotante del navegador, box =
   // recuadro dentro de la página, y los "refs" son los elementos donde se escriben los números.
   var mini = { on: false, pip: null, pipRefs: null, box: null, boxRefs: null };
-  var MINI_TITLES = { directas: 'Intervención directa', turnos: 'Turnos de palabra' };
+  var MINI_TITLES = { turnos: 'Turnos de palabra' };
   var MINI_NOTE = 'Este navegador no permite una ventana flotante fuera de la página: el recuadro se muestra dentro de ella.';
 
   // Traduce los errores técnicos a un mensaje que se entienda.
@@ -542,13 +491,12 @@ var DATABASE_URL = "https://turnos-de-palabra-default-rtdb.europe-west1.firebase
   }
 
   // Calcula el mensaje de ayuda según la situación: falta configurar, error de carga o tu
-  // posición en cada lista.
+  // posición en la lista.
   function derivedMsg() {
     if (state.setup) return 'Falta configurar la base de datos. Sigue los pasos del archivo LEEME.md.';
     if (state.failed) return 'No se pudo cargar el servicio de datos. Comprueba tu conexión y recarga la página.';
     var parts = [];
-    var md = mineIndex(L.directas), mt = mineIndex(L.turnos);
-    if (md >= 0) parts.push(md === 0 ? 'Intervención directa: te toca.' : 'Intervención directa: posición ' + ordinal(md + 1) + '.');
+    var mt = mineIndex(L.turnos);
     if (mt >= 0) parts.push(mt === 0 ? 'Turno de palabra: te toca.' : 'Turno de palabra: posición ' + ordinal(mt + 1) + '.');
     if (parts.length) return parts.join(' ');
   }
@@ -622,12 +570,10 @@ var DATABASE_URL = "https://turnos-de-palabra-default-rtdb.europe-west1.firebase
     els.count.classList.toggle('ok', isOk);
     els.count.classList.toggle('bad', !isOk);
 
-    // Si ya estás en alguna lista, muestra tu nombre en el campo y lo bloquea.
-    var mt = mineIndex(L.turnos), md = mineIndex(L.directas);
-    var any = mt >= 0 || md >= 0;
+    // Si ya estás en la lista, muestra tu nombre en el campo y lo bloquea.
+    var mt = mineIndex(L.turnos);
     if (mt >= 0) els.name.value = L.turnos.docs[mt].name;
-    else if (md >= 0) els.name.value = L.directas.docs[md].name;
-    els.name.disabled = any || state.setup || state.failed;
+    els.name.disabled = mt >= 0 || state.setup || state.failed;
 
     // Para cada lista: actualiza su botón (activado o no, y su texto: apuntarse o retirarse)
     // y vuelve a pintar sus filas.
@@ -710,8 +656,8 @@ var DATABASE_URL = "https://turnos-de-palabra-default-rtdb.europe-west1.firebase
     if (mineIndex(l) >= 0) removeDoc(l, state.uid); else claim(l);
   }
 
-  // MINI VENTANA (solo admin). Muestra únicamente el número de personas de cada lista, cada
-  // número con el color de su lista. Hay dos formas de mostrarla:
+  // MINI VENTANA (solo admin). Muestra únicamente el número de personas de la lista, en azul.
+  // Hay dos formas de mostrarla:
   // 1) Ventana flotante del navegador (Chrome y Edge de escritorio): se queda visible encima
   //    de todo aunque minimices o cambies de página, y se arrastra como cualquier ventana.
   // 2) Si el navegador no lo permite, un recuadro dentro de la página (abajo a la izquierda)
@@ -719,13 +665,13 @@ var DATABASE_URL = "https://turnos-de-palabra-default-rtdb.europe-west1.firebase
   // Los navegadores solo dejan abrir la ventana flotante al pulsar un botón, por eso no se
   // abre sola al cargar la página.
 
-  // Crea la pastilla con los dos números en el documento indicado (la página o la ventana
-  // flotante) y devuelve dónde escribir cada número.
+  // Crea la pastilla con el número en el documento indicado (la página o la ventana
+  // flotante) y devuelve dónde escribirlo.
   function createMini(doc) {
     var root = doc.createElement('div');
     root.className = 'mini';
     root.setAttribute('role', 'group');
-    root.setAttribute('aria-label', 'Personas en cada lista');
+    root.setAttribute('aria-label', 'Personas en la lista');
     var refs = {};
     KEYS.forEach(function (k, i) {
       if (i > 0) {
@@ -742,7 +688,7 @@ var DATABASE_URL = "https://turnos-de-palabra-default-rtdb.europe-west1.firebase
     return { root: root, refs: refs };
   }
 
-  // Escribe en la mini ventana el número de personas de cada lista ("–" mientras no han cargado).
+  // Escribe en la mini ventana el número de personas de la lista ("–" mientras no ha cargado).
   function updateMini() {
     [mini.boxRefs, mini.pipRefs].forEach(function (refs) {
       if (!refs) return;
@@ -801,7 +747,7 @@ var DATABASE_URL = "https://turnos-de-palabra-default-rtdb.europe-west1.firebase
   async function openMini() {
     if (window.documentPictureInPicture) {
       try {
-        var pip = await window.documentPictureInPicture.requestWindow({ width: 50, height: 60, disallowReturnToOpener: true });
+        var pip = await window.documentPictureInPicture.requestWindow({ width: 30, height: 60, disallowReturnToOpener: true });
         copyStyles(pip.document);
         pip.document.documentElement.lang = 'es';
         pip.document.body.className = 'pip';
@@ -880,9 +826,8 @@ var DATABASE_URL = "https://turnos-de-palabra-default-rtdb.europe-west1.firebase
   render();
 
   // CONEXIÓN CON FIREBASE. Se ejecuta al cargar la página: 1) comprueba que la URL es válida,
-  // 2) descarga las librerías de Firebase y 3) se suscribe en directo a la conexión y a las
-  // dos listas. Cada cambio de cualquier persona llega aquí al instante y la página se
-  // repinta.
+  // 2) descarga las librerías de Firebase y 3) se suscribe en directo a la conexión y a la
+  // lista. Cada cambio de cualquier persona llega aquí al instante y la página se repinta.
   (async function init() {
     // Formato aceptado para la URL de la base de datos.
     var URL_RE = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebaseio\.com|firebasedatabase\.app)\/?$/i;
